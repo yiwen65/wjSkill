@@ -1,4 +1,6 @@
 interface:
   display_name: "Codex Computer Use"
-  short_description: "Delegate and verify GUI tasks with Codex"
-  default_prompt: "Use $codex-cua to delegate this GUI task to Codex and return the verified result."
+  short_description: "Operate browser and desktop apps with Codex"
+  default_prompt: "Use $codex-cua to operate this browser or desktop interface and verify the result."
+policy:
+  allow_implicit_invocation: true

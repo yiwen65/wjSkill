@@ -74,8 +74,10 @@ def read_events(log, output):
             error = event.get("message") or error
         elif kind == "item.completed":
             item = event["item"]
-            if item.get("type") == "mcp_tool_call" and item.get("server") == "cua-driver":
-                output["tool_calls"].append({"tool": item["tool"], "status": item["status"]})
+            if item.get("type") == "mcp_tool_call" and item.get("server") == "cua_repl":
+                output["tool_calls"].append({
+                    "server": item["server"], "tool": item["tool"], "status": item["status"],
+                })
     return turn_completed, error
 
 
@@ -95,17 +97,14 @@ def read_result(path, tool_calls):
         if not result["evidence"]:
             raise ValueError("Codex did not report a UI observation")
         if not any(call["status"] == "completed" for call in tool_calls):
-            raise ValueError("The run has no completed Cua Driver call")
+            raise ValueError("The run has no completed built-in Computer Use call (cua_repl)")
     return result
 
 
-def delegate(task, cwd, driver_name, timeout, output):
+def delegate(task, cwd, timeout, output):
     codex = shutil.which("codex")
-    driver = shutil.which(driver_name)
     if not codex:
         raise ValueError("Codex CLI was not found on PATH")
-    if not driver:
-        raise ValueError("Cua Driver was not found. Install it or pass --driver")
     prompt = (REFERENCES / "worker-prompt.md").read_text(encoding="utf-8").rstrip()
     prompt += "\n\n" + json.dumps(task, ensure_ascii=False)
     with TemporaryDirectory(prefix="codex-cua-") as directory:
@@ -116,11 +115,7 @@ def delegate(task, cwd, driver_name, timeout, output):
             "-c", 'model_reasoning_effort="medium"',
             "--ephemeral", "--json", "--skip-git-repo-check", "--sandbox", "danger-full-access",
             "-C", str(cwd),
-            "-c", f"mcp_servers.cua-driver.command={json.dumps(str(Path(driver).absolute()), ensure_ascii=False)}",
-            "-c", 'mcp_servers.cua-driver.args=["mcp"]',
-            "-c", "mcp_servers.cua-driver.enabled=true",
-            "-c", "mcp_servers.cua-driver.required=true",
-            "-c", 'mcp_servers.cua-driver.default_tools_approval_mode="approve"',
+            "-c", 'mcp_servers.cua-driver={command="cua-driver",enabled=false}',
             "--output-schema", str(RESULT_SCHEMA),
             "--output-last-message", str(result_path),
             "-",
@@ -151,7 +146,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cwd", type=Path, default=Path.cwd(), help="local workspace")
     parser.add_argument("--timeout", type=int, default=180, help="execution deadline in seconds")
-    parser.add_argument("--driver", default="cua-driver", help="Cua Driver executable")
     args = parser.parse_args()
     output = {
         "status": "error", "summary": "", "evidence": [], "artifacts": [],
@@ -166,7 +160,7 @@ def main():
         output.update(status="invalid_request", summary=str(error))
     else:
         try:
-            delegate(task, args.cwd.resolve(), args.driver, args.timeout, output)
+            delegate(task, args.cwd.resolve(), args.timeout, output)
             exit_code = 0 if output["status"] == "completed" else 1
         except subprocess.TimeoutExpired:
             output.update(status="timeout", summary="Codex timed out. Check the UI before retrying.")
