@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "status": { "type": "string", "enum": ["completed", "partial", "blocked", "failed"] },
+    "summary": { "type": "string" },
+    "evidence": { "type": "array", "items": { "type": "string" } },
+    "artifacts": { "type": "array", "items": { "type": "string" } },
+    "required_input": { "type": ["string", "null"] }
+  },
+  "required": ["status", "summary", "evidence", "artifacts", "required_input"],
+  "additionalProperties": false
+}

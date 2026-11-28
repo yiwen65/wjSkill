@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex Computer Use"
+  short_description: "Delegate and verify GUI tasks with Codex"
+  default_prompt: "Use $codex-cua to delegate this GUI task to Codex and return the verified result."
